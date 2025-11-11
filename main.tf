@@ -85,6 +85,13 @@ resource "aws_alb_target_group" "service_target_group" {
     matcher             = var.health_check_matcher
   }
 
+  stickiness {
+    enabled         = var.stickiness_enabled
+    type            = var.stickiness_type
+    cookie_name     = var.stickiness_cookie_name
+    cookie_duration = var.stickiness_cookie_duration
+  }
+
   tags = {
     FullName = "${var.service_name}-${var.ecs_cluster}-tg"
   }

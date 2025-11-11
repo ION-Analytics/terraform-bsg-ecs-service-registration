@@ -89,3 +89,31 @@ variable "deregistration_delay" {
   type        = string
   default     = "30"
 }
+
+################
+# Stickiness   #
+################                
+
+variable "stickiness_enabled" {
+  description = "Is stickiness enabled for the target group?"
+  type        = bool
+  default     = false
+}
+
+variable "stickiness_type" {
+  description = "The type of sticky sessions. The only current possible values are lb_cookie, app_cookie"
+  type        = string
+  default     = "lb_cookie"
+}
+
+variable "stickiness_cookie_name" {
+  description = "Name of the application based cookie. AWSALB, AWSALBAPP, and AWSALBTG prefixes are reserved and cannot be used. Only needed when type is app_cookie"
+  type        = string
+  default     = "COOKIENAME"
+}
+
+variable "stickiness_cookie_duration" {
+  description = "Only used when the type is lb_cookie. The time period, in seconds, during which requests from a client should be routed to the same target. After this time period expires, the load balancer-generated cookie is considered stale. The range is 1 second to 1 week (604800 seconds)"
+  type        = string
+  default     = "86400"
+}
