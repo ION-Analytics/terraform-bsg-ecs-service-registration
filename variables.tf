@@ -20,7 +20,7 @@ variable "ecs_cluster" {
 
 ####################
 # External Routing #
-####################            
+####################
 
 variable "bsg_consul_acl" {
   type        = string
@@ -46,7 +46,7 @@ variable "external_url" {
 
 ################
 # Health Check #
-################                
+################
 
 variable "health_check_path" {
   description = "The path to use for health checks"
@@ -88,4 +88,19 @@ variable "deregistration_delay" {
   description = "Delay before deregistration"
   type        = string
   default     = "30"
+}
+
+############################
+# Optional sticky sessions #
+###########################
+
+variable "stickiness" {
+  description = "ALB target group stickiness configuration. Set to null to disable."
+  type = object({
+    type            = string
+    cookie_name     = optional(string)
+    cookie_duration = optional(number, 86400)
+    enabled         = optional(bool, true)
+  })
+  default = null
 }

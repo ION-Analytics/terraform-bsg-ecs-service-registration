@@ -35,3 +35,5 @@ terraform.rc
 
 # Lock files (optional to exclude)
 .terraform.lock.hcl
+
+.idea/*
