@@ -104,3 +104,29 @@ variable "stickiness" {
   })
   default = null
 }
+
+#########################
+# Optional external ALB #
+#########################
+
+variable "external_alb" {
+  description = <<-EOT
+    Optional registration with an external ALB (e.g. the BSG-Terraform-External-ECS-Routers ALB).
+    When set, a second target group and a listener rule on the listener given by
+    platform_config["external_alb_listener_arn"] are created.
+    Set to null (the default) to disable. Use `{}` to enable with all defaults.
+
+    - host_headers:  Host headers to match. Defaults to [var.external_url] when empty.
+    - path_patterns: Path patterns to match. Defaults to ["*"].
+    - priority:      Listener rule priority. Defaults to the next available priority.
+
+    The ECS service must also be attached to the `external_target_group` output
+    (e.g. via `multiple_target_group_arns` in terraform-iona-ecs-service).
+  EOT
+  type = object({
+    host_headers  = optional(list(string), [])
+    path_patterns = optional(list(string), ["*"])
+    priority      = optional(number)
+  })
+  default = null
+}

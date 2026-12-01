@@ -3,7 +3,7 @@
 locals {
   cluster_domain = "${var.ecs_cluster}.${var.platform_config["dns_domain"]}"
   service_url    = "${var.service_name}.${local.cluster_domain}"
-  enable_consul = var.external_url == "" ? 0 : 1
+  enable_consul  = var.external_url == "" ? 0 : 1
 }
 
 
@@ -139,4 +139,87 @@ resource "consul_service" "service_node" {
   depends_on = [
     aws_route53_record.dns_record
   ]
+}
+
+
+# Optional registration with an external ALB. These resources are only created
+# when var.external_alb is set, so existing consumers are unaffected. A separate
+# target group is used because the internal target group is already attached to
+# the internal router ALB, and the ECS service registers with both.
+
+locals {
+  enable_external_alb       = var.external_alb == null ? 0 : 1
+  external_alb_listener_arn = lookup(var.platform_config, "external_alb_listener_arn", "")
+  external_alb_host_headers = var.external_alb == null ? [] : (
+    length(var.external_alb.host_headers) > 0 ? var.external_alb.host_headers : compact([var.external_url])
+  )
+}
+
+resource "aws_alb_target_group" "external_target_group" {
+  provider = aws.cluster_provider
+  count    = local.enable_external_alb
+
+  name                 = md5("${var.service_name}-${var.ecs_cluster}-external")
+  port                 = "31337"
+  protocol             = "HTTP"
+  vpc_id               = var.platform_config["vpc"]
+  deregistration_delay = var.deregistration_delay
+
+  health_check {
+    path                = var.health_check_path
+    interval            = var.health_check_interval
+    timeout             = var.health_check_timeout
+    healthy_threshold   = var.health_check_healthy_threshold
+    unhealthy_threshold = var.health_check_unhealthy_threshold
+    matcher             = var.health_check_matcher
+  }
+
+  dynamic "stickiness" {
+    for_each = var.stickiness != null ? [var.stickiness] : []
+    content {
+      type            = stickiness.value["type"]
+      cookie_name     = stickiness.value["cookie_name"]
+      cookie_duration = stickiness.value["cookie_duration"]
+      enabled         = stickiness.value["enabled"]
+    }
+  }
+
+  tags = {
+    FullName = "${var.service_name}-${var.ecs_cluster}-external-tg"
+  }
+}
+
+resource "aws_alb_listener_rule" "external_rule" {
+  provider     = aws.cluster_provider
+  count        = local.enable_external_alb
+  listener_arn = local.external_alb_listener_arn
+  priority     = var.external_alb.priority
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_alb_target_group.external_target_group[0].arn
+  }
+
+  condition {
+    host_header {
+      values = local.external_alb_host_headers
+    }
+  }
+
+  condition {
+    path_pattern {
+      values = var.external_alb.path_patterns
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(local.external_alb_host_headers) > 0
+      error_message = "external_alb requires host_headers, or external_url to be set."
+    }
+    precondition {
+      condition     = local.external_alb_listener_arn != ""
+      error_message = "external_alb requires platform_config[\"external_alb_listener_arn\"] to be set."
+    }
+  }
 }
